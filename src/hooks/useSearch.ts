@@ -16,7 +16,7 @@ import { LocalStore } from '../services/storage/LocalStore.ts';
 import type { Playlist, TrackResult } from '../types/track.ts';
 
 // Singleton orchestrator with all available providers
-// Bandcamp requires the Cloudflare Worker running (npm run dev in worker/)
+// Bandcamp links come from MusicBrainz URL relationships (Bandcamp blocks scraping)
 // Beatport generates manual search links (no Worker needed)
 // MusicBrainz, Discogs use direct APIs (no Worker needed)
 const orchestrator = new SearchOrchestrator([

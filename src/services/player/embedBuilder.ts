@@ -19,8 +19,12 @@ export function buildEmbedUrl(platform: string, url: string): string | null {
   }
 }
 
-/** Platforms that support embed playback */
-export const EMBEDDABLE_PLATFORMS = new Set(['bandcamp', 'spotify', 'youtube', 'soundcloud']);
+/**
+ * Platforms that support embed playback.
+ * Bandcamp is left out: its embed needs the release ID read from the Bandcamp
+ * page, and Bandcamp now answers the Worker with a bot challenge.
+ */
+export const EMBEDDABLE_PLATFORMS = new Set(['spotify', 'youtube', 'soundcloud']);
 
 /**
  * Bandcamp: return a marker — the track ID must be resolved async via the worker.
