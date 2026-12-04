@@ -167,63 +167,87 @@ export async function fetchSpotifyTrack(
 
 /**
  * Fetch BPM + Key via GetSongBPM API.
- * Uses search endpoint which already returns tempo + key_of directly.
- * Matches artist name to avoid false positives.
+ * Returns null unless a result matches BOTH the title and the artist:
+ * showing no BPM is better than showing another song's BPM.
  */
 export async function fetchAudioFeatures(
   title: string,
   artist: string,
   apiKey: string,
 ): Promise<{ bpm: number; key: string } | null> {
-  console.log('[AudioFeatures] Searching GetSongBPM for:', title, '(artist:', artist, ')');
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'application/json, text/plain, */*',
+    'Referer': 'https://getsongbpm.com/',
+  };
+  const searchTitle = stripMixSuffix(title);
 
-  // Search by title only — API returns better results without artist in lookup
-  // We match by artist name from the results afterwards
-  const searchRes = await fetch(
-    `https://api.getsongbpm.com/search/?api_key=${apiKey}&type=song&lookup=${encodeURIComponent(title)}`,
-    {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/plain, */*',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Referer': 'https://getsongbpm.com/',
-      },
-    },
-  );
+  // Targeted lookup first (song + artist), then title-only as a fallback.
+  const lookups = artist
+    ? [
+        `type=both&lookup=${encodeURIComponent(`song:${searchTitle} artist:${artist}`)}`,
+        `type=song&lookup=${encodeURIComponent(searchTitle)}`,
+      ]
+    : [`type=song&lookup=${encodeURIComponent(searchTitle)}`];
 
-  console.log('[AudioFeatures] Search status:', searchRes.status);
-  if (!searchRes.ok) {
-    const body = await searchRes.text().catch(() => '');
-    console.error('[AudioFeatures] Search failed:', searchRes.status, body);
-    return null;
+  for (const lookup of lookups) {
+    const res = await fetch(`https://api.getsongbpm.com/search/?api_key=${apiKey}&${lookup}`, { headers });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`GetSongBPM returned ${res.status}: ${body.slice(0, 200)}`);
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data = (await res.json()) as any;
+    if (data?.error) throw new Error(`GetSongBPM: ${data.error}`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const results: any[] = Array.isArray(data?.search) ? data.search : [];
+
+    const match = results.find((r) =>
+      titlesMatch(searchTitle, r.title ?? '') && artistsMatch(artist, r.artist?.name ?? ''),
+    );
+    if (!match) continue;
+
+    const bpm = Math.round(parseFloat(match.tempo));
+    const key = match.key_of || match.open_key;
+    console.log('[AudioFeatures]', artist, '-', title, '→', match.artist?.name, '-', match.title, bpm, key);
+    if (bpm > 0 && key) return { bpm, key };
   }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const searchData = (await searchRes.json()) as any;
-  const results = searchData?.search;
-  if (!results || !Array.isArray(results) || results.length === 0) {
-    console.log('[AudioFeatures] No results');
-    return null;
-  }
-
-  // Try to match by artist name
-  const queryLower = `${artist} ${title}`.toLowerCase();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const bestMatch = results.find((r: any) => {
-    const artistName = (r.artist?.name ?? '').toLowerCase();
-    return queryLower.includes(artistName) || artistName.includes(queryLower.split(' ')[0]);
-  }) ?? results[0];
-
-  const bpm = parseInt(bestMatch.tempo, 10);
-  const key = bestMatch.key_of ?? bestMatch.open_key ?? '?';
-
-  console.log('[AudioFeatures] Best match:', bestMatch.artist?.name, '-', bestMatch.title, '→ BPM:', bpm, 'Key:', key);
-
-  if (bpm && !isNaN(bpm) && key) {
-    return { bpm, key };
-  }
-
   return null;
+}
+
+function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(the|feat|ft|featuring)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** "Track (Original Mix)" / "Track - Extended Mix" → "Track". */
+function stripMixSuffix(title: string): string {
+  return title
+    .replace(/\s*[([][^)\]]*(mix|edit|version|remaster(ed)?|dub)[^)\]]*[)\]]/gi, '')
+    .replace(/\s+-\s+.*(mix|edit|version|remaster(ed)?|dub).*$/i, '')
+    .trim() || title;
+}
+
+function titlesMatch(query: string, candidate: string): boolean {
+  return normalize(stripMixSuffix(query)) === normalize(stripMixSuffix(candidate));
+}
+
+/** At least one artist credited on the candidate must appear in the query (handles "A, B" / "A & B"). */
+function artistsMatch(query: string, candidate: string): boolean {
+  if (!query) return true;
+  const split = (s: string) =>
+    s.split(/,|&|\band\b|\bx\b|\bvs\.?\b|\bfeat\.?\b|\bft\.?\b/i).map(normalize).filter(Boolean);
+  const q = split(query);
+  const c = split(candidate);
+  if (c.length === 0) return false;
+  return c.some((name) => q.includes(name)) || normalize(query) === normalize(candidate);
 }
 
 /**

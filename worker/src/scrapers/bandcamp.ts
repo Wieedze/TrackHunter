@@ -33,6 +33,9 @@ export async function scrapeBandcamp(
   }
 
   const html = await response.text();
+  if (html.includes('<title>Client Challenge</title>')) {
+    throw new Error('Bandcamp served a bot challenge instead of search results');
+  }
   return parseSearchResults(html);
 }
 

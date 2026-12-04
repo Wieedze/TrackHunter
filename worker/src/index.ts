@@ -103,9 +103,15 @@ export default {
         const artist = url.searchParams.get('artist') || '';
         if (!title) return json({ error: 'Missing ?title= or ?q= parameter' }, 400);
         if (!env.GETSONGBPM_API_KEY) return json({ error: 'GetSongBPM API key not configured' }, 500);
-        const features = await fetchAudioFeatures(title, artist, env.GETSONGBPM_API_KEY);
+        let features;
+        try {
+          features = await fetchAudioFeatures(title, artist, env.GETSONGBPM_API_KEY);
+        } catch (err) {
+          // Upstream failure (bad key, rate limit, block) — distinct from "not found".
+          return json({ error: err instanceof Error ? err.message : 'GetSongBPM error' }, 502);
+        }
         if (!features) return json({ error: 'Track not found or no audio features' }, 404);
-        return json(features);
+        return json(features, 200, { 'Cache-Control': 'public, max-age=86400' });
       }
 
       // Resolve Bandcamp track page → numeric track ID for embed player
@@ -130,12 +136,13 @@ export default {
   },
 };
 
-function json(data: unknown, status = 200): Response {
+function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
       ...CORS_HEADERS,
+      ...extraHeaders,
     },
   });
 }
