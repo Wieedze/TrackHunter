@@ -95,9 +95,9 @@ export function TrackRow({ track, onPlay }: TrackRowProps) {
 
   useEffect(() => {
     if (status === 'done') {
-      fetchAudioFeatures(input.artist, input.title).then(setAudioFeatures);
+      fetchAudioFeatures(input).then(setAudioFeatures);
     }
-  }, [status, input.artist, input.title]);
+  }, [status, input]);
 
   const grouped = groupByPlatform(results);
   const autoCount = [...grouped.values()].filter((g) => !g[0].manualSearch).length;
@@ -135,7 +135,7 @@ export function TrackRow({ track, onPlay }: TrackRowProps) {
               </p>
               {audioFeatures && (
                 <span className="flex items-center gap-1.5 rounded-sm bg-accent/10 px-2 py-0.5 font-mono text-xs text-accent">
-                  {audioFeatures.bpm} BPM · {audioFeatures.key}
+                  {audioFeatures.bpm} BPM · {audioFeatures.key} · {audioFeatures.camelot}
                 </span>
               )}
             </div>

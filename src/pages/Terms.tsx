@@ -41,7 +41,7 @@ export function Terms() {
 
         <section>
           <h2 className="font-display text-lg font-semibold text-text-primary mb-3">5. Third-party services</h2>
-          <p>TrackHunter integrates with third-party platforms (Bandcamp, Beatport, Discogs, MusicBrainz, Spotify, YouTube, SoundCloud, GetSongBPM). We are not responsible for the availability, accuracy or content of these services. Each platform is governed by its own terms of service.</p>
+          <p>TrackHunter integrates with third-party platforms (Bandcamp, Beatport, Discogs, MusicBrainz, Spotify, YouTube, SoundCloud, ReccoBeats). We are not responsible for the availability, accuracy or content of these services. Each platform is governed by its own terms of service.</p>
         </section>
 
         <section>

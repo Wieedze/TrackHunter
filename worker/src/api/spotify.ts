@@ -9,6 +9,7 @@ export interface SpotifyTrackResult {
   album?: string;
   duration?: number;
   isrc?: string;
+  spotifyId?: string;
 }
 
 /**
@@ -121,6 +122,7 @@ export async function fetchSpotifyPlaylist(
       title: cleanTitle(track.title),
       artist,
       duration: track.duration ? Math.round(track.duration / 1000) : undefined,
+      spotifyId: typeof track.uri === 'string' ? track.uri.split(':')[2] : undefined,
     });
   }
 
@@ -162,55 +164,45 @@ export async function fetchSpotifyTrack(
     album: track.album?.name,
     duration: track.duration_ms ? Math.round(track.duration_ms / 1000) : undefined,
     isrc: track.external_ids?.isrc,
+    spotifyId: track.id,
   };
 }
 
 /**
- * Fetch BPM + Key via GetSongBPM API.
- * Returns null unless a result matches BOTH the title and the artist:
- * showing no BPM is better than showing another song's BPM.
+ * Find the Spotify track ID for an artist + title (Client Credentials search).
+ * Returns null unless a result matches both the title and the artist, so the
+ * BPM/key looked up from that ID belongs to the right song.
  */
-export async function fetchAudioFeatures(
+export async function searchSpotifyTrackId(
   title: string,
   artist: string,
-  apiKey: string,
-): Promise<{ bpm: number; key: string } | null> {
-  const headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
-    'Referer': 'https://getsongbpm.com/',
-  };
+  clientId: string,
+  clientSecret: string,
+): Promise<string | null> {
+  const token = await getToken(clientId, clientSecret);
+  const mainArtist = artist.split(/,|&| feat\.? | ft\.? | x | vs\.? /i)[0].trim();
   const searchTitle = stripMixSuffix(title);
+  const queries = [`track:"${searchTitle}" artist:"${mainArtist}"`, `${mainArtist} ${searchTitle}`];
 
-  // Targeted lookup first (song + artist), then title-only as a fallback.
-  const lookups = artist
-    ? [
-        `type=both&lookup=${encodeURIComponent(`song:${searchTitle} artist:${artist}`)}`,
-        `type=song&lookup=${encodeURIComponent(searchTitle)}`,
-      ]
-    : [`type=song&lookup=${encodeURIComponent(searchTitle)}`];
-
-  for (const lookup of lookups) {
-    const res = await fetch(`https://api.getsongbpm.com/search/?api_key=${apiKey}&${lookup}`, { headers });
+  for (const q of queries) {
+    const res = await fetch(
+      `https://api.spotify.com/v1/search?type=track&limit=10&q=${encodeURIComponent(q)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      throw new Error(`GetSongBPM returned ${res.status}: ${body.slice(0, 200)}`);
+      throw new Error(`Spotify search returned ${res.status}: ${body.slice(0, 200)}`);
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data = (await res.json()) as any;
-    if (data?.error) throw new Error(`GetSongBPM: ${data.error}`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const results: any[] = Array.isArray(data?.search) ? data.search : [];
-
-    const match = results.find((r) =>
-      titlesMatch(searchTitle, r.title ?? '') && artistsMatch(artist, r.artist?.name ?? ''),
+    const items: any[] = data?.tracks?.items ?? [];
+    const match = items.find((t) =>
+      titlesMatch(searchTitle, t.name ?? '') &&
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      artistsMatch(artist, (t.artists ?? []).map((a: any) => a.name).join(', ')),
     );
-    if (!match) continue;
-
-    const bpm = Math.round(parseFloat(match.tempo));
-    const key = match.key_of || match.open_key;
-    console.log('[AudioFeatures]', artist, '-', title, '→', match.artist?.name, '-', match.title, bpm, key);
-    if (bpm > 0 && key) return { bpm, key };
+    if (match) return match.id as string;
   }
   return null;
 }
@@ -284,6 +276,7 @@ export async function fetchSpotifyAlbum(
       artist: (track.artists ?? []).map((a: any) => a.name).join(', '),
       album: albumName,
       duration: track.duration_ms ? Math.round(track.duration_ms / 1000) : undefined,
+      spotifyId: track.id,
     });
   }
 

@@ -12,6 +12,7 @@ interface SpotifyWorkerResponse {
     album?: string;
     duration?: number;
     isrc?: string;
+    spotifyId?: string;
   }>;
   error?: string;
 }
@@ -70,6 +71,7 @@ export class SpotifyPlaylistFetcher {
       album: t.album,
       duration: t.duration,
       isrc: t.isrc,
+      spotifyId: t.spotifyId,
     }));
   }
 
@@ -102,6 +104,7 @@ export class SpotifyPlaylistFetcher {
       album: t.album,
       duration: t.duration,
       isrc: t.isrc,
+      spotifyId: t.spotifyId,
     }));
   }
 
@@ -134,6 +137,7 @@ export class SpotifyPlaylistFetcher {
       album: t.album,
       duration: t.duration,
       isrc: t.isrc,
+      spotifyId: t.spotifyId,
     }));
   }
 }

@@ -12,6 +12,8 @@ export interface TrackInput {
   key?: string;
   isrc?: string;
   duration?: number;
+  /** Spotify track ID, when known (Spotify imports) — used for BPM/key lookups. */
+  spotifyId?: string;
 }
 
 export interface TrackResult {

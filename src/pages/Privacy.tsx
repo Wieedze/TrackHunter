@@ -58,7 +58,7 @@ export function Privacy() {
           <ul className="mt-2 list-disc list-inside space-y-1">
             <li>Google Analytics — <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">policies.google.com/privacy</a></li>
             <li>Google AdSense — <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-accent underline">policies.google.com/technologies/ads</a></li>
-            <li>GetSongBPM — BPM data provider</li>
+            <li>ReccoBeats — BPM and key data provider</li>
             <li>Bandcamp, Beatport, Discogs, MusicBrainz — search results only, no data shared</li>
           </ul>
         </section>

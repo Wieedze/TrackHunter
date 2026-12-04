@@ -31,8 +31,8 @@ export function Footer() {
           <Link to="/terms" className="text-xs text-text-tertiary hover:text-text-secondary transition-colors no-underline">
             Terms
           </Link>
-          <a href="https://getsongbpm.com" target="_blank" rel="noopener noreferrer" className="text-xs text-text-tertiary hover:text-text-secondary transition-colors no-underline">
-            BPM data by GetSongBPM
+          <a href="https://reccobeats.com" target="_blank" rel="noopener noreferrer" className="text-xs text-text-tertiary hover:text-text-secondary transition-colors no-underline">
+            BPM &amp; key data by ReccoBeats
           </a>
         </nav>
       </div>
